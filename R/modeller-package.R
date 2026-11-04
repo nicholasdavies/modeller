@@ -124,7 +124,8 @@ print.modeller = function(x, ...)
     cat("  Parameters:   ",
         paste(mapply(fmt_param, param_names, x$params[param_names]), collapse = ", "),
         "\n", sep = "")
-    cat("  Time:         ", x$params$time[1], " to ", x$params$time[2], ", step ", x$params$time[3], "\n", sep = "")
+    cat("  Time:         ", x$params[["time"]][1], " to ", x$params[["time"]][2],
+        ", step ", x$params[["time"]][3], "\n", sep = "")
     invisible(x)
 }
 
@@ -215,7 +216,7 @@ build_init_fn = function(init)
     init_body = body(init)
     init_env = environment(init)
     function(.params) {
-        env = list2env(c(list(t = .params$time[1]), .params), parent = init_env)
+        env = list2env(c(list(t = .params[["time"]][1]), .params), parent = init_env)
         eval(init_body, env)
     }
 }
@@ -277,15 +278,16 @@ validate_params = function(params, equations)
     }
 
     # Times
-    if (length(params$time) == 0) {
+    if (length(params[["time"]]) == 0) {
         warning("no `time` parameter supplied; setting duration to 100.")
-        params$time = c(0, 100, 1)
-    } else if (length(params$time) == 1 && params$time > 0) {
-        params$time = c(0, params$time, min(params$time, 1))
-    } else if (length(params$time) == 2 && params$time[2] > params$time[1]) {
-        params$time = c(params$time, min(params$time[2] - params$time[1], 1))
-    } else if (length(params$time) == 3 && params$time[2] > params$time[1] && params$time[3] > 0) {
-        params$time = c(params$time[1], params$time[2], min(params$time[2] - params$time[1], params$time[3]))
+        params[["time"]] = c(0, 100, 1)
+    } else if (length(params[["time"]]) == 1 && params[["time"]] > 0) {
+        params[["time"]] = c(0, params[["time"]], min(params[["time"]], 1))
+    } else if (length(params[["time"]]) == 2 && params[["time"]][2] > params[["time"]][1]) {
+        params[["time"]] = c(params[["time"]], min(params[["time"]][2] - params[["time"]][1], 1))
+    } else if (length(params[["time"]]) == 3 && params[["time"]][2] > params[["time"]][1] && params[["time"]][3] > 0) {
+        params[["time"]] = c(params[["time"]][1], params[["time"]][2],
+            min(params[["time"]][2] - params[["time"]][1], params[["time"]][3]))
     } else {
         stop("`params$time` must either be: duration; c(start_time, stop_time); or c(start_time, stop_time, time_step)", call. = FALSE)
     }
@@ -443,7 +445,7 @@ compute_recordings = function(model, params, data)
         # SSA equations body converts t from relative to absolute by adding
         # params$time[1]. Recorder shares that body, so we pass relative t
         # here (data t is already absolute) to avoid double-counting.
-        start_time = params$time[1]
+        start_time = params[["time"]][1]
         for (r in seq_len(n)) {
             params_r = params
             for (col in other_cols) params_r[[col]] = other_data[[col]][r]

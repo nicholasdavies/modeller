@@ -130,19 +130,19 @@ ode_model = function(init, params, equations, options = list())
             choices = ode_methods, selected = default_options$method,
             meaning = "ODE method")),
         inshiny::inline("Start time: ",
-            inshiny::inline_number("ode_t0", value = params$time[1], min = 0,
-                placeholder = params$time[1], arrows = FALSE, meaning = "Start time")),
+            inshiny::inline_number("ode_t0", value = params[["time"]][1], min = 0,
+                placeholder = params[["time"]][1], arrows = FALSE, meaning = "Start time")),
         inshiny::inline("Duration: ",
-            inshiny::inline_number("ode_tt", value = params$time[2] - params$time[1], min = 0,
-                placeholder = params$time[2] - params$time[1], arrows = FALSE, meaning = "Duration")),
+            inshiny::inline_number("ode_tt", value = params[["time"]][2] - params[["time"]][1], min = 0,
+                placeholder = params[["time"]][2] - params[["time"]][1], arrows = FALSE, meaning = "Duration")),
         inshiny::inline("Time step: ",
-            inshiny::inline_number("ode_dt", value = params$time[3], min = 0.01, step = 0.01,
-                placeholder = params$time[3], arrows = FALSE, meaning = "Time step"))
+            inshiny::inline_number("ode_dt", value = params[["time"]][3], min = 0.01, step = 0.01,
+                placeholder = params[["time"]][3], arrows = FALSE, meaning = "Time step"))
     )
 
     # Shiny run closure: extracts solver settings from Shiny inputs
     shiny_run = function(model, init_list, params_list, input) {
-        params_list$time = c(input$ode_t0, input$ode_t0 + input$ode_tt, input$ode_dt)
+        params_list[["time"]] = c(input$ode_t0, input$ode_t0 + input$ode_tt, input$ode_dt)
         run_model(model,
             init = init_list,
             params = params_list,
@@ -152,9 +152,9 @@ ode_model = function(init, params, equations, options = list())
     # Default values for solver-settings inputs (used by the Reset button)
     shiny_defaults = list(
         ode_method = default_options$method,
-        ode_t0 = params$time[1],
-        ode_tt = params$time[2] - params$time[1],
-        ode_dt = params$time[3]
+        ode_t0 = params[["time"]][1],
+        ode_tt = params[["time"]][2] - params[["time"]][1],
+        ode_dt = params[["time"]][3]
     )
 
     structure(list(
@@ -175,15 +175,15 @@ run_model.ode_model = function(model, init = NULL, params = NULL,
     params = inputs$params
     options = modifyList(model$options, options %||% list())
 
-    tval = seq(params$time[1], params$time[2], params$time[3])
-    if (tval[length(tval)] < params$time[2]) tval = c(tval, params$time[2])
+    tval = seq(params[["time"]][1], params[["time"]][2], params[["time"]][3])
+    if (tval[length(tval)] < params[["time"]][2]) tval = c(tval, params[["time"]][2])
 
     sol = deSolve::ode(y = pack_state(init), times = tval,
         func = model$equations, parms = params, method = options$method)
     data = as.data.frame(sol)
     names(data)[1] = "t"
 
-    attr(data, "dt") = params$time[3]
+    attr(data, "dt") = params[["time"]][3]
     attr(data, "geom") = "line"
     data = compute_incidence(data)
     data = compute_recordings(model, params, data)

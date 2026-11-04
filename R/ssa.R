@@ -157,7 +157,7 @@ ssa_model = function(init, params, equations, options = list())
     body(equations) = rlang::expr({
         record = function(...) NULL
         .tvec = numeric(!!length(transitions))
-        t = t + .params$time[1]
+        t = t + .params[["time"]][1]
         state_list = !!unpack_expr
         with(c(state_list, .params), !!eq)
         return (.tvec)
@@ -182,16 +182,16 @@ ssa_model = function(init, params, equations, options = list())
             arrows = FALSE,
             meaning = "Tau-leaping error control (smaller = more accurate, slower)")),
         inshiny::inline("Start time: ",
-            inshiny::inline_number("ssa_t0", value = params$time[1], min = 0,
-                placeholder = params$time[1], arrows = FALSE, meaning = "Start time")),
+            inshiny::inline_number("ssa_t0", value = params[["time"]][1], min = 0,
+                placeholder = params[["time"]][1], arrows = FALSE, meaning = "Start time")),
         inshiny::inline("Duration: ",
-            inshiny::inline_number("ssa_tt", value = params$time[2] - params$time[1], min = 0,
-                placeholder = params$time[2] - params$time[1], arrows = FALSE, meaning = "Duration"))
+            inshiny::inline_number("ssa_tt", value = params[["time"]][2] - params[["time"]][1], min = 0,
+                placeholder = params[["time"]][2] - params[["time"]][1], arrows = FALSE, meaning = "Duration"))
     )
 
     # Shiny run closure: extracts solver settings from Shiny inputs
     shiny_run = function(model, init_list, params_list, input) {
-        params_list$time = c(input$ssa_t0, input$ssa_t0 + input$ssa_tt, 1)
+        params_list[["time"]] = c(input$ssa_t0, input$ssa_t0 + input$ssa_tt, 1)
         run_model(model,
             init = init_list,
             params = params_list,
@@ -204,8 +204,8 @@ ssa_model = function(init, params, equations, options = list())
         ssa_seed = default_options$seed %||% 1,
         ssa_method = default_options$method,
         ssa_epsilon = default_options$epsilon,
-        ssa_t0 = params$time[1],
-        ssa_tt = params$time[2] - params$time[1]
+        ssa_t0 = params[["time"]][1],
+        ssa_tt = params[["time"]][2] - params[["time"]][1]
     )
 
     structure(list(
@@ -232,15 +232,15 @@ run_model.ssa_model = function(model, init = NULL, params = NULL,
 
     if (options$method == "adaptive-tau") {
         sol = adaptivetau::ssa.adaptivetau(pack_state(init),
-            model$transitions, model$equations, params_list, params$time[2] - params$time[1],
+            model$transitions, model$equations, params_list, params[["time"]][2] - params[["time"]][1],
             tl.params = list(epsilon = options$epsilon))
     } else {
         sol = adaptivetau::ssa.exact(pack_state(init),
-            model$transitions, model$equations, params_list, params$time[2] - params$time[1])
+            model$transitions, model$equations, params_list, params[["time"]][2] - params[["time"]][1])
     }
     data = as.data.frame(sol)
     names(data)[1] = "t"
-    data[[1]] = data[[1]] + params$time[1]
+    data[[1]] = data[[1]] + params[["time"]][1]
 
     attr(data, "dt") = 0
     attr(data, "geom") = "step"

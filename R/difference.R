@@ -100,7 +100,7 @@ difference_model = function(init, params, equations, options = list())
         record = function(...) .rlist <<- c(.rlist, list(...))
         state_list = !!unpack_expr
         .nlist = state_list
-        with(c(list(dt = .params$.dt), state_list, .params), !!eq)
+        with(c(list(dt = .params[[".dt"]]), state_list, .params), !!eq)
         # use.names = FALSE: set names at end of run_model.difference_model
         list(state = unlist(.nlist, use.names = FALSE), records = .rlist)
     })
@@ -112,19 +112,19 @@ difference_model = function(init, params, equations, options = list())
     shiny_ui = list(
         shiny::tags$p(shiny::tags$strong("Difference equation settings")),
         inshiny::inline("Start time: ",
-            inshiny::inline_number("diff_t0", value = params$time[1], min = 0,
-                placeholder = params$time[1], arrows = FALSE, meaning = "Start time")),
+            inshiny::inline_number("diff_t0", value = params[["time"]][1], min = 0,
+                placeholder = params[["time"]][1], arrows = FALSE, meaning = "Start time")),
         inshiny::inline("Duration: ",
-            inshiny::inline_number("diff_tt", value = params$time[2] - params$time[1], min = 0,
-                placeholder = params$time[2] - params$time[1], arrows = FALSE, meaning = "Duration")),
+            inshiny::inline_number("diff_tt", value = params[["time"]][2] - params[["time"]][1], min = 0,
+                placeholder = params[["time"]][2] - params[["time"]][1], arrows = FALSE, meaning = "Duration")),
         inshiny::inline("Time step: ",
-            inshiny::inline_number("diff_dt", value = params$time[3], min = 0.01, step = 0.01,
-                placeholder = params$time[3], arrows = FALSE, meaning = "Time step"))
+            inshiny::inline_number("diff_dt", value = params[["time"]][3], min = 0.01, step = 0.01,
+                placeholder = params[["time"]][3], arrows = FALSE, meaning = "Time step"))
     )
 
     # Shiny run closure: extracts solver settings from Shiny inputs
     shiny_run = function(model, init_list, params_list, input) {
-        params_list$time = c(input$diff_t0, input$diff_t0 + input$diff_tt, input$diff_dt)
+        params_list[["time"]] = c(input$diff_t0, input$diff_t0 + input$diff_tt, input$diff_dt)
         run_model(model,
             init = init_list,
             params = params_list)
@@ -132,9 +132,9 @@ difference_model = function(init, params, equations, options = list())
 
     # Default values for solver-settings inputs (used by the Reset button)
     shiny_defaults = list(
-        diff_t0 = params$time[1],
-        diff_tt = params$time[2] - params$time[1],
-        diff_dt = params$time[3]
+        diff_t0 = params[["time"]][1],
+        diff_tt = params[["time"]][2] - params[["time"]][1],
+        diff_dt = params[["time"]][3]
     )
 
     structure(list(
@@ -153,9 +153,9 @@ run_model.difference_model = function(model, init = NULL, params = NULL,
     inputs = resolve_inputs(model, init, params)
     init = inputs$init
     params = inputs$params
-    params$.dt = params$time[3]
+    params[[".dt"]] = params[["time"]][3]
 
-    tval = seq(params$time[1], params$time[2], params$time[3])
+    tval = seq(params[["time"]][1], params[["time"]][2], params[["time"]][3])
     # Names not needed for the simulation loop; output column names are set
     # at the end. Slicing an unnamed vector is faster than a named one.
     state = unlist(init, use.names = FALSE)
@@ -187,7 +187,7 @@ run_model.difference_model = function(model, init = NULL, params = NULL,
     data = as.data.frame(result)
     names(data) = c("t", build_flat_names(vapply(model$init, length, integer(1))))
 
-    attr(data, "dt") = params$time[3]
+    attr(data, "dt") = params[["time"]][3]
     attr(data, "geom") = "step"
     data = compute_incidence(data)
     if (any(lengths(all_records) > 0)) {
