@@ -92,6 +92,22 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
         shiny::actionButton("reset_inputs", "Reset to defaults",
             icon = shiny::icon("rotate-left"), class = "btn-sm"))
 
+    # Zoom buttons: scale the whole interface, as browser zoom does. Handled
+    # entirely in the browser, so they neither re-run the model nor alter the
+    # plot objects used for export.
+    zoom_button_style = "padding: 0.1rem 0.3rem; line-height: 1;"
+    zoom_element = shiny::div(class = "d-flex align-items-center",
+        shiny::div(class = "text-muted small me-1",
+            "Zoom: ", shiny::tags$span("100%", id = "zoom_level")),
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
+            style = zoom_button_style,
+            title = "Zoom out", onclick = "modellerZoom(-20)",
+            shiny::icon("magnifying-glass-minus")),
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary ms-1",
+            style = zoom_button_style,
+            title = "Zoom in", onclick = "modellerZoom(20)",
+            shiny::icon("magnifying-glass-plus")))
+
     # Colour palette choices
     palette_choices = c(
         "Okabe-Ito", "R4", "Tableau 10", "Dark2", "Set1", "Paired",
@@ -117,6 +133,22 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
                     }
                 }
             });
+        ")),
+        # Interface zoom. Setting `zoom` on the root scales px and rem lengths
+        # alike, so plot containers change size and Shiny re-renders the plots
+        # to match. A step of 0 resets. The resize event prompts Shiny to
+        # re-measure at once; blurring keeps arrow-key stepping working.
+        shiny::tags$script(shiny::HTML("
+            var modellerZoomPercent = 100;
+            function modellerZoom(step) {
+                modellerZoomPercent =
+                    Math.min(140, Math.max(60, modellerZoomPercent + step));
+                document.documentElement.style.zoom = modellerZoomPercent + '%';
+                document.getElementById('zoom_level').textContent =
+                    modellerZoomPercent + '%';
+                window.dispatchEvent(new Event('resize'));
+                if (document.activeElement) document.activeElement.blur();
+            }
         ")),
         # Distinguish a real click from a drag (brush) on the plots. Shiny fires
         # the plot click on mousedown, so a brush-drag also emits a click at its
@@ -185,7 +217,9 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
                 shiny::fileInput("data_upload", "Load CSV file", accept = ".csv"),
                 shiny::uiOutput("data_time_col_ui"),
                 shiny::tableOutput("data_preview")
-            )
+            ),
+            bslib::nav_spacer(),
+            bslib::nav_item(zoom_element)
         ),
         sidebar = bslib::sidebar(title = "Model explorer", open = "always",
             init_elements, param_elements, extra_elements, reset_element)
