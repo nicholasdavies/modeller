@@ -249,8 +249,8 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
         # Mouse handling. Shiny fires the plot click on mousedown, so a
         # brush-drag also produces a click at its origin. Everything is resolved
         # at mouseup instead (see the drag detector in the UI): if the pointer
-        # moved it was a brush (a zoom) — record the region and clear the
-        # rectangle; otherwise it was a genuine click — snap the selected time to
+        # moved it was a brush (a zoom), so record the region and clear the
+        # rectangle; otherwise it was a genuine click, so snap the selected time to
         # the nearest data point. Clearing on mouseup (not on the brush input,
         # which is throttled and can land mid-drag) keeps the box visible until
         # the mouse is released.
@@ -413,7 +413,7 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
         output$init_display = shiny::renderUI({
             d = current_data()
             rows = lapply(shown_init, function(n) {
-                value = if (is.null(d)) "—" else format(d[[n]][1])
+                value = if (is.null(d)) "&mdash;" else format(d[[n]][1])
                 shiny::div(class = "mb-1", paste0(n, "(0) = ", value))
             })
             shiny::div(class = "text-muted",
@@ -422,7 +422,7 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
                 rows)
         })
 
-        # Identify columns produced by record() — present in data but not in
+        # Identify columns produced by record() present in data but not in
         # the model's compartments (including total_ ones) or incidence columns.
         identify_recorded = function(d) {
             init_names = names(model$init)
@@ -538,8 +538,8 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
             last_plot(pp$main %||% pp$rec)
         })
 
-        # Main plot — only shown when at least one non-recorded series is
-        # selected; otherwise its output disappears.
+        # Main plot: only shown when at least one non-recorded series is
+        # selected, otherwise its output disappears.
         output$main_plot_container = shiny::renderUI({
             pp = plot_pair()
             if (is.null(pp$main)) return(NULL)
@@ -554,7 +554,7 @@ show_model = function(model, data = NULL, hide = NULL, max_display_rows = 5000)
             pp$main
         })
 
-        # Conditional second plot for recorded quantities — only rendered
+        # Conditional second plot for recorded quantities; only rendered
         # when at least one recorded series is selected.
         output$recorded_plot_container = shiny::renderUI({
             pp = plot_pair()
