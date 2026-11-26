@@ -30,8 +30,8 @@
 #' @param equations A function with no arguments. Use `new(X) = ...` to set
 #'   the next value of each compartment `X`. Compartments whose names start
 #'   with `total_` are treated as cumulative counters: for each `total_X`,
-#'   results also contain the incidence `X` (per unit time), and `total_X` is
-#'   only plotted if requested.
+#'   results also contain the incidence `X` (the number of events during
+#'   each whole time unit), and `total_X` is only plotted if requested.
 #' @param options Named list of solver options. No solver options are
 #'   available for difference equation models.
 #'
@@ -155,7 +155,7 @@ run_model.difference_model = function(model, init = NULL, params = NULL,
     params = inputs$params
     params[[".dt"]] = params[["time"]][3]
 
-    tval = seq(params[["time"]][1], params[["time"]][2], params[["time"]][3])
+    tval = output_times(params[["time"]])
     # Names not needed for the simulation loop; output column names are set
     # at the end. Slicing an unnamed vector is faster than a named one.
     state = unlist(init, use.names = FALSE)
@@ -187,16 +187,13 @@ run_model.difference_model = function(model, init = NULL, params = NULL,
     data = as.data.frame(result)
     names(data) = c("t", build_flat_names(vapply(model$init, length, integer(1))))
 
+    if (any(lengths(all_records) > 0)) {
+        records_df = as.data.frame(data.table::rbindlist(all_records, fill = TRUE))
+        data = cbind(data, records_df)
+    }
     attr(data, "dt") = params[["time"]][3]
     attr(data, "geom") = "step"
     data = compute_incidence(data)
-    if (any(lengths(all_records) > 0)) {
-        records_df = as.data.frame(data.table::rbindlist(all_records, fill = TRUE))
-        old_attrs = attributes(data)[c("dt", "geom")]
-        data = cbind(data, records_df)
-        attr(data, "dt") = old_attrs$dt
-        attr(data, "geom") = old_attrs$geom
-    }
     class(data) = c("model_result", class(data))
 
     standard_checks(data)

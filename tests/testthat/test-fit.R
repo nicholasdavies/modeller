@@ -16,7 +16,7 @@ test_that("fit_model recovers a known parameter", {
     objective = function(model, theta, data) {
         results = run_model(model, params = list(beta = theta[1]))
         # Sum of squared errors as log-likelihood
-        -sum((results$infection - data$infection)^2)
+        -sum((results$infection - data$infection)^2, na.rm = TRUE)
     }
 
     fit = fit_model(m, objective = objective,
@@ -36,7 +36,7 @@ test_that("fit_model uses the supplied theta as the starting point", {
 
     objective = function(model, theta, data) {
         results = run_model(model, params = list(beta = theta[1]))
-        -sum((results$infection - data$infection)^2)
+        -sum((results$infection - data$infection)^2, na.rm = TRUE)
     }
 
     # Start exactly at the truth: a properly-coded fit should stay there.

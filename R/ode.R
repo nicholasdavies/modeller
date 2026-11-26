@@ -30,8 +30,10 @@
 #' @param equations A function with no arguments. Use `d(X) = ...` to set
 #'   the derivative (rate of change) of each compartment `X`. Compartments
 #'   whose names start with `total_` are treated as cumulative counters: for
-#'   each `total_X`, results also contain the incidence `X` (per unit time),
-#'   and `total_X` is only plotted if requested.
+#'   each `total_X`, results also contain the incidence `X` (the number of
+#'   events during each whole time unit), and `total_X` is only plotted if
+#'   requested. Results then include every whole time unit from the start,
+#'   in addition to the times set by the time step.
 #' @param options Named list of solver options. For ODE models the only
 #'   option is `method`, the integration method passed to [deSolve::ode()].
 #'   Default: `list(method = "lsode")`. Can be overridden in [run_model()].
@@ -175,8 +177,11 @@ run_model.ode_model = function(model, init = NULL, params = NULL,
     params = inputs$params
     options = modifyList(model$options, options %||% list())
 
-    tval = seq(params[["time"]][1], params[["time"]][2], params[["time"]][3])
+    tval = output_times(params[["time"]])
     if (tval[length(tval)] < params[["time"]][2]) tval = c(tval, params[["time"]][2])
+    if (has_totals(init)) {
+        tval = sort(unique(c(tval, incidence_grid(params[["time"]][1], params[["time"]][2]))))
+    }
 
     sol = deSolve::ode(y = pack_state(init), times = tval,
         func = model$equations, parms = params, method = options$method)

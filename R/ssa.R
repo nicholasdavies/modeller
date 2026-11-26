@@ -30,8 +30,10 @@
 #' @param equations A function with no arguments. Use `tx(A -> B) = rate` to
 #'   define transitions between compartments. Compartments whose names start
 #'   with `total_` are treated as cumulative counters: for each `total_X`,
-#'   results also contain the incidence `X` (per unit time), and `total_X` is
-#'   only plotted if requested.
+#'   results also contain the incidence `X` (the number of events during
+#'   each whole time unit), and `total_X` is only plotted if requested. With
+#'   the adaptive tau method, leaps then stop at each whole time unit, so
+#'   that every event is counted in the time unit in which it occurs.
 #' @param options Named list of solver options. For SSA models:
 #'   - `method`: `"adaptive-tau"` (default) or `"exact"`.
 #'   - `seed`: random number seed, or `NULL` (default) for
@@ -230,7 +232,14 @@ run_model.ssa_model = function(model, init = NULL, params = NULL,
     if (!is.null(options$seed)) set.seed(options$seed)
     params_list = params
 
-    if (options$method == "adaptive-tau") {
+    if (options$method == "adaptive-tau" && has_totals(init)) {
+        # Stop each leap at the next whole time unit (t runs from 0 here).
+        # adaptivetau only consults maxTauFunc for leaps longer than maxtau.
+        max_tau = function(x, params, t) floor(t) + 1 - t
+        sol = adaptivetau::ssa.adaptivetau(pack_state(init),
+            model$transitions, model$equations, params_list, params[["time"]][2] - params[["time"]][1],
+            maxTauFunc = max_tau, tl.params = list(epsilon = options$epsilon, maxtau = 0))
+    } else if (options$method == "adaptive-tau") {
         sol = adaptivetau::ssa.adaptivetau(pack_state(init),
             model$transitions, model$equations, params_list, params[["time"]][2] - params[["time"]][1],
             tl.params = list(epsilon = options$epsilon))
@@ -266,69 +275,4 @@ parse_tx_side = function(expr)
         stop("malformed transition: expected compartment name or 0, got `",
             deparse(expr), "`", call. = FALSE)
     }
-}
-
-grid_rows = function(x, times)
-{
-    rows = findInterval(times, x[, 1], rightmost.closed = FALSE)
-    ran = range(x[, 1])
-    rows[times < ran[1] | times > ran[2]] = NA
-    return (rows)
-}
-
-grid_summarize = function(x, times, ...)
-{
-    # Check type of x and force to list of matrices
-    if (is.matrix(x)) {
-        x = list(x)
-        given_list = FALSE
-    } else if (is.list(x) && all(sapply(x, is.matrix))) {
-        given_list = TRUE
-    } else {
-        stop("expected matrix or list of matrices for x")
-    }
-
-    # Get functions to apply
-    funcs = list(...)
-    if (given_list && length(funcs) == 0) {
-        stop("supply at least one summary function in `...`")
-    } else if (!given_list && length(funcs) != 0) {
-        stop("do not supply `...` when x is a matrix")
-    }
-
-    if (length(funcs) == 0) {
-        funcs = list(function(x) x[1])
-    }
-
-    for (i in seq_along(funcs)) {
-        if (!is.function(funcs[[i]])) {
-            stop("expecting a function for each element of `...`")
-        }
-    }
-
-    # Get rows corresponding to times for each of x
-    rows = lapply(x, grid_rows, times = times)
-
-    # Create full 3d matrix
-    # x[i, j, k] is now the ith row (for times[i]), jth column, run k.
-    x = mapply(function(i, r) x[[i]][r, , drop = FALSE], seq_along(x), rows, SIMPLIFY = "array")
-
-    # Create output matrix
-    dcol = ncol(x) - 1 # data columns, same for each run
-    tcol = 1 + dcol * length(funcs) # output columns, first of which is time
-    y = matrix(times, ncol = tcol, nrow = length(times))
-    colnames(y) = rep("time", tcol)
-
-    # Populate matrix
-    i = 1
-    for (f in seq_along(funcs)) {
-        func = funcs[[f]]
-        for (c in seq_len(dcol)) {
-            i = i + 1
-            y[, i] = apply(x[, c + 1, , drop = FALSE], 1, func)
-            colnames(y)[i] = paste0(colnames(x)[c + 1], names(funcs)[f])
-        }
-    }
-
-    return (y)
 }

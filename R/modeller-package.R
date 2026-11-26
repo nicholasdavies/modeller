@@ -78,7 +78,10 @@ utils::globalVariables(c(
 #'
 #' @return A `model_result` data frame with a `t` column, one column per
 #'   compartment, an incidence column `X` for each cumulative `total_X`
-#'   compartment, and a column for each quantity passed to `record()`. Has
+#'   compartment, and a column for each quantity passed to `record()`. The
+#'   incidence at time `t` is the number of events during the whole time
+#'   unit containing `t`, counting whole units from the start time; it is
+#'   `NA` from the last whole unit onwards. Has
 #'   attributes `dt` (time step; 0 for SSA) and `geom`
 #'   (`"line"` for ODE, `"step"` for SSA and difference equation models).
 #'
@@ -355,56 +358,69 @@ unpack_state = function(flat, schema)
 # Prefix for cumulative counter compartments that get converted to incidence.
 cumulative_prefix = "total_"
 
+# Whether a model has any cumulative total_ compartments.
+has_totals = function(init)
+{
+    any(is_total(names(init)))
+}
+
+# Times at which cumulative totals are read to compute incidence: whole time
+# units from the start time t0 up to t1.
+incidence_grid = function(t0, t1)
+{
+    seq(t0, t1, by = 1)
+}
+
+# Output times from `time` = c(start, stop, step), with any time that lies
+# within rounding error of a whole time unit from the start set exactly to
+# that whole unit, so that output times match incidence_grid() times.
+output_times = function(time)
+{
+    tval = seq(time[1], time[2], time[3])
+    whole = time[1] + round(tval - time[1])
+    near = abs(tval - whole) < 1e-9
+    tval[near] = whole[near]
+    tval
+}
+
 # Add an incidence column (without the prefix) for each cumulative total_
-# column. The total_ columns are kept. For SSA results (irregular time points), computes incidence on a regular
-# grid and merges back, using last observation carried forward for the
-# original compartment columns at grid time points.
+# column; the total_ columns are kept. The incidence at time t is the number
+# of events during the whole time unit containing t, i.e. during [g, g + 1)
+# where g is the last incidence_grid() time at or before t. It is NA from the
+# last grid time onwards, where no whole time unit follows.
+#
+# Grid times missing from the results are inserted as copies of the
+# preceding row. This is exact for SSA and difference equation models, whose
+# state is constant between events or steps; ODE results already contain
+# every grid time.
 compute_incidence = function(data)
 {
     prefix = paste0("^", cumulative_prefix)
     total_cols = grep(prefix, names(data), value = TRUE)
     if (length(total_cols) == 0) return(data)
 
-    dt = attr(data, "dt")
     orig_class = class(data)
+    orig_dt = attr(data, "dt")
     orig_geom = attr(data, "geom")
-    grid_step = if (dt <= 1) 1 else dt
+    grid = incidence_grid(data$t[1], data$t[nrow(data)])
 
-    if (dt == 0) {
-        # SSA: irregular time points. Compute incidence on a regular grid,
-        # then merge with original data and fill NAs with LOCF.
-        mat = as.matrix(data[c("t", total_cols)])
-        grid = seq(min(data$t), max(data$t), by = grid_step)
-        summ = grid_summarize(mat, grid)
-
-        inc_data = data.frame(t = grid)
-        for (col in total_cols) {
-            new_name = sub(prefix, "", col)
-            vals = summ[, col] / grid_step
-            inc_data[[new_name]] = c(vals[1], diff(vals))
-        }
-
-        data = merge(data, inc_data, by = "t", all = TRUE)
-        data = data[order(data$t), ]
-
-        # LOCF for compartment columns at grid-only time points
-        for (col in names(data)) {
-            if (col != "t" && anyNA(data[[col]])) {
-                nna = !is.na(data[[col]])
-                data[[col]] = data[[col]][nna][cumsum(nna)]
-            }
-        }
+    missing = grid[!(grid %in% data$t)]
+    if (length(missing) > 0) {
+        extra = data[findInterval(missing, data$t), , drop = FALSE]
+        extra$t = missing
+        data = rbind(data, extra)
+        data = data[order(data$t), , drop = FALSE]
         rownames(data) = NULL
-    } else {
-        # Regular grid: diff and divide by dt to get rate per unit time
-        for (col in total_cols) {
-            new_name = sub(prefix, "", col)
-            vals = data[[col]] / dt
-            data[[new_name]] = c(vals[1], diff(vals))
-        }
     }
 
-    attr(data, "dt") = dt
+    grid_rows = findInterval(grid, data$t)
+    unit = findInterval(data$t, grid)
+    for (col in total_cols) {
+        counts = c(diff(data[[col]][grid_rows]), NA)
+        data[[sub(prefix, "", col)]] = counts[unit]
+    }
+
+    attr(data, "dt") = orig_dt
     attr(data, "geom") = orig_geom
     class(data) = orig_class
     data
@@ -415,6 +431,22 @@ compute_incidence = function(data)
 is_total = function(nms)
 {
     startsWith(nms, cumulative_prefix)
+}
+
+# Names of the incidence columns derived from the total_ columns in `nms`.
+incidence_names = function(nms)
+{
+    substring(nms[is_total(nms)], nchar(cumulative_prefix) + 1)
+}
+
+# Drop rows of incidence series in long-format plot data `long` that are not
+# at a whole time unit from t0, or are NA, so that each count is drawn once,
+# at the start of its time unit.
+unit_rows_only = function(long, nms, t0)
+{
+    inc = long$name %in% incidence_names(nms)
+    whole = (long$t - t0) == round(long$t - t0)
+    long[!inc | (whole & !is.na(long$value)), , drop = FALSE]
 }
 
 # Compute "record" statements for each row of the data.
@@ -522,7 +554,9 @@ standard_checks = function(result)
 {
     detect_problem(result, \(x) x < 0, "Negative compartment",
         "This may be because parameters or initial conditions are negative, step size is too large, or the model logic is incorrect.")
-    detect_problem(result, \(x) !is.finite(x), "Non-finite number",
+    # Incidence columns are NA by design from the last whole time unit onwards
+    checked = result[, !(names(result) %in% incidence_names(names(result))), drop = FALSE]
+    detect_problem(checked, \(x) !is.finite(x), "Non-finite number",
         paste("This may be because the model is generating NAs or conducting undefined mathematical operations (such as log(-1) or division by zero).",
             "Some ODE-solving methods may generate undefined numbers."))
 }

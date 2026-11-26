@@ -152,6 +152,7 @@ plot.model_result = function(x, series = NULL, overlay = NULL,
     # Pivot to long format
     if (length(visible) > 0) {
         plot_data = tidyr::pivot_longer(x[c("t", visible)], cols = -1)
+        plot_data = unit_rows_only(plot_data, names(x), x$t[1])
         plot_data$name = factor(plot_data$name, levels = all_names)
     } else {
         plot_data = data.frame(t = numeric(0), name = factor(levels = all_names), value = numeric(0))
@@ -187,6 +188,7 @@ plot.model_result = function(x, series = NULL, overlay = NULL,
         compare_visible = intersect(visible, setdiff(names(compare), "t"))
         if (length(compare_visible) > 0) {
             compare_long = tidyr::pivot_longer(compare[c("t", compare_visible)], cols = -1)
+            compare_long = unit_rows_only(compare_long, names(compare), compare$t[1])
             compare_long$name = factor(compare_long$name, levels = all_names)
             compare_geom = if (identical(attr(compare, "geom"), "step")) ggplot2::geom_step else ggplot2::geom_line
             p = p + compare_geom(data = compare_long, line_aes,
