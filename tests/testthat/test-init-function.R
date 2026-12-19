@@ -130,11 +130,10 @@ test_that("SSA rejects non-integer initial values from an init function", {
 test_that("fit_model can estimate a parameter that sets initial conditions", {
     m = ode_model(init_fn, params, ode_eq)
     truth = run_model(m, params = list(I0 = 25))
-    objective = function(model, theta, data) {
-        results = run_model(model, params = list(I0 = theta[1]))
-        -sum((results$I - data$I)^2)
+    objective = function(data, predicted, theta) {
+        -sum((predicted$I - data$I)^2)
     }
-    fit = fit_model(m, objective = objective,
-        theta = 10, lower = 1, upper = 100, data = truth, maxit = 200)
-    expect_equal(fit$theta, 25, tolerance = 0.01)
+    fit = fit_model(m, objective, data = truth[c("t", "I")],
+        theta = c(I0 = 10), lower = c(I0 = 1), upper = c(I0 = 100), maxit = 200)
+    expect_equal(fit$theta[["I0"]], 25, tolerance = 0.01)
 })

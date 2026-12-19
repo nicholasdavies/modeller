@@ -29,8 +29,10 @@ Inside the equations function, \code{time} is a three-element numeric vector
 \item{equations}{A function with no arguments. Use \code{d(X) = ...} to set
 the derivative (rate of change) of each compartment \code{X}. Compartments
 whose names start with \code{total_} are treated as cumulative counters: for
-each \code{total_X}, results also contain the incidence \code{X} (per unit time),
-and \code{total_X} is only plotted if requested.}
+each \code{total_X}, results also contain the incidence \code{X} (the number of
+events during each whole time unit), and \code{total_X} is only plotted if
+requested. Results then include every whole time unit from the start,
+in addition to the times set by the time step.}
 
 \item{options}{Named list of solver options. For ODE models the only
 option is \code{method}, the integration method passed to \code{\link[deSolve:ode]{deSolve::ode()}}.

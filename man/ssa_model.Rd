@@ -29,8 +29,10 @@ Inside the equations function, \code{time} is a three-element numeric vector
 \item{equations}{A function with no arguments. Use \code{tx(A -> B) = rate} to
 define transitions between compartments. Compartments whose names start
 with \code{total_} are treated as cumulative counters: for each \code{total_X},
-results also contain the incidence \code{X} (per unit time), and \code{total_X} is
-only plotted if requested.}
+results also contain the incidence \code{X} (the number of events during
+each whole time unit), and \code{total_X} is only plotted if requested. With
+the adaptive tau method, leaps then stop at each whole time unit, so
+that every event is counted in the time unit in which it occurs.}
 
 \item{options}{Named list of solver options. For SSA models:
 \itemize{

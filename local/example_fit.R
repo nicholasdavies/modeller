@@ -6,7 +6,7 @@ cases = c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 4, 0, 6,
 8, 15, 16, 23, 23, 29, 65, 49, 128, 154, 78, 69, 96, 102, 55,
 34, 36, 19, 9, 12, 6, 5, 2, 5, 0, 5, 1, 3, 1, 1, 2, 0, 1, 0,
 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-data = data.frame(t = 0:75, cases = cases)
+data = data.frame(t = 0:75, infection = cases)
 
 # Compartments with initial conditions
 init = list(
@@ -46,17 +46,42 @@ m = ode_model(init, params, equations)
 
 
 # Fitting demo
-objective = function(model, theta, data)
+objective = function(data, predicted, theta)
 {
-    params = list(
-        R0 = theta[1],
-        reporting_rate = theta[2]
-    )
-
-    results = run_model(m, params = params)
-
-    dpois(data$cases, results$infection, log = TRUE)
+    sum(dpois(data$infection, predicted$infection, log = TRUE))
 }
 
+fit = fit_model(m, objective, data = data,
+    theta = c(R0 = 3, reporting_rate = 0.1),
+    lower = c(R0 = 0, reporting_rate = 0),
+    upper = c(R0 = 10, reporting_rate = 1))
+fit$theta
 
-fit_model(m, objective = objective, theta = c(1, 0.1), lower = c(0, 0), upper = c(10, 1), data = data)
+# Plot the fitted model against the data
+plot(fit$results, series = "infection", overlay = data)
+
+# Log-likelihood surface over a grid of R0 and reporting rate values
+library(ggplot2)
+surface = expand.grid(
+    R0 = seq(0.5, 10, length.out = 60),
+    reporting_rate = 10^seq(-3, 0, length.out = 60)
+)
+surface$ll = NA
+for (i in seq_len(nrow(surface))) {
+    theta = c(R0 = surface$R0[i], reporting_rate = surface$reporting_rate[i])
+    predicted = modeller:::predict_model(m, theta, data)
+    surface$ll[i] = objective(data, predicted, theta)
+}
+
+# Colour by distance below the best log-likelihood, on a log scale, so that
+# both the peak and the rest of the surface are visible
+surface$below_best = max(surface$ll) - surface$ll + 1
+ggplot(surface, aes(x = R0, y = reporting_rate)) +
+    geom_raster(aes(fill = below_best)) +
+    geom_contour(aes(z = log10(below_best)), colour = "white", linewidth = 0.2, bins = 15) +
+    annotate("point", x = fit$theta[["R0"]], y = fit$theta[["reporting_rate"]],
+        shape = 4, size = 3, colour = "red") +
+    scale_fill_viridis_c(trans = "log10", direction = -1,
+        name = "Log-likelihood\nbelow best (+1)") +
+    scale_y_log10() +
+    labs(x = "R0", y = "Reporting rate")

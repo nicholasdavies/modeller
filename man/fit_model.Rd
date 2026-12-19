@@ -4,42 +4,59 @@
 \alias{fit_model}
 \title{Fit a model to data}
 \usage{
-fit_model(model, objective, theta, lower, upper, data, maxit = 500)
+fit_model(model, objective, data, theta, lower, upper, maxit = 500)
 }
 \arguments{
-\item{model}{A model object created by \code{\link[=ode_model]{ode_model()}} or \code{\link[=ssa_model]{ssa_model()}}.}
+\item{model}{A model object created by \code{\link[=ode_model]{ode_model()}},
+\code{\link[=difference_model]{difference_model()}} or \code{\link[=ssa_model]{ssa_model()}}.}
 
-\item{objective}{A function with signature \verb{function(model, theta, data)}
-that returns a numeric vector of pointwise log-likelihoods (or any
-quantity to be summed and maximised).}
+\item{objective}{A function with signature
+\verb{function(data, predicted, theta)} that returns a single number to be
+maximised, usually a log-likelihood. \code{data} is the data frame passed to
+\code{fit_model()}; \code{predicted} has the same columns, number of rows and \code{t}
+column, with each other column holding the model's value at that time;
+\code{theta} is the named vector of current parameter values.}
 
-\item{theta}{Numeric vector of initial parameter guesses. Must lie
-strictly between \code{lower} and \code{upper} (not on the bounds).}
+\item{data}{A data frame with a \code{t} column and one or more columns named
+after model outputs: compartments, incidence columns, or quantities
+passed to \code{record()}.}
 
-\item{lower}{Numeric vector of lower bounds, the same length as \code{theta}.
-Use \code{-Inf} for unbounded below.}
+\item{theta}{Named numeric vector of initial parameter values. Names that
+match a model parameter set that parameter; elements of a vector-valued
+parameter are named as in model results (\code{beta.2} is the second element
+of \code{beta}). Other names are parameters of the objective only, such as
+the size parameter of a negative binomial likelihood. Values must lie
+strictly between \code{lower} and \code{upper}.}
 
-\item{upper}{Numeric vector of upper bounds, the same length as \code{theta}.
-Use \code{Inf} for unbounded above.}
+\item{lower}{Named numeric vector of lower bounds, with the same names as
+\code{theta}. Use \code{-Inf} for unbounded below.}
 
-\item{data}{Data to pass to \code{objective} (typically a data frame of
-observations).}
+\item{upper}{Named numeric vector of upper bounds, with the same names as
+\code{theta}. Use \code{Inf} for unbounded above.}
 
 \item{maxit}{Maximum number of iterations (default 500).}
 }
 \value{
 A list with components:
 \describe{
-\item{theta}{Fitted parameter values on the original scale.}
-\item{value}{Maximised objective (sum of values returned by
-\code{objective}).}
+\item{theta}{Named vector of fitted parameter values.}
+\item{value}{Maximised value of \code{objective}.}
 \item{iterations}{Number of function evaluations.}
 \item{convergence}{Character string describing convergence status.}
+\item{results}{Model results at the fitted parameter values, covering
+every time in \code{data$t}; for example, use
+\code{plot(fit$results, overlay = data)} to compare the fit with the
+data.}
 }
 }
 \description{
-Fits model parameters by minimising the negative sum of values returned
-by \code{objective}, using Nelder-Mead optimisation via \code{\link[=optim]{optim()}}. Parameters
-are internally transformed to an unbounded scale so that box constraints
-are respected without requiring a bounded optimiser.
+Fits model parameters by maximising the value returned by \code{objective},
+usually a log-likelihood, using Nelder-Mead optimisation via \code{\link[=optim]{optim()}}.
+Parameters are internally transformed to an unbounded scale so that the
+bounds are respected without requiring a bounded optimiser.
+}
+\details{
+For each candidate set of parameter values, \code{fit_model()} runs the model
+for long enough to cover every time in \code{data$t} and passes \code{objective}
+the model's values in the same shape as \code{data}.
 }

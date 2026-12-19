@@ -48,7 +48,10 @@ For difference equation models: no solver options are available.}
 \value{
 A \code{model_result} data frame with a \code{t} column, one column per
 compartment, an incidence column \code{X} for each cumulative \code{total_X}
-compartment, and a column for each quantity passed to \code{record()}. Has
+compartment, and a column for each quantity passed to \code{record()}. The
+incidence at time \code{t} is the number of events during the whole time
+unit containing \code{t}, counting whole units from the start time; it is
+\code{NA} from the last whole unit onwards. Has
 attributes \code{dt} (time step; 0 for SSA) and \code{geom}
 (\code{"line"} for ODE, \code{"step"} for SSA and difference equation models).
 }
